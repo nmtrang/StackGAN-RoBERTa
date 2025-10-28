@@ -123,6 +123,9 @@ def train_new_fn(
         fake_images_resized = F.interpolate(fake_images, size=(
             299, 299), mode='bilinear', align_corners=True)
 
+        real_images_all.append(real_images_resized)
+        fake_images_all.append(fake_images_resized)
+
         # * Update D network:
         netD.zero_grad()
         errD, errD_real, errD_wrong, errD_fake = disc_loss(
@@ -142,26 +145,27 @@ def train_new_fn(
         count += 1
 
         if batch_id % 100 == 0:
-            fid_score = 0
-            is_score = 0
-            try:
-                print('Calculating FID and IS...')
-                fid_score, is_score = calculate_fid_and_is(
-                    real_images_resized, fake_images_resized)
-                print('Finally!!! Succeed calculating FID and IS...')
-            except Exception as e:
-                print(e)
-                print('Failed to calculate FID and IS...')
-            print(
-                f"[Stage 1] Epoch {epoch}: FID={fid_score:.2f}, IS_score={is_score:.2f}")
+            # fid_score = 0
+            # is_score = 0
+            # try:
+            #     print('Calculating FID and IS...')
+            #     fid_score, is_score = calculate_fid_and_is(
+            #         real_images_resized, fake_images_resized)
+            #     print('Finally!!! Succeed calculating FID and IS...')
+            # except Exception as e:
+            #     print(e)
+            #     print('Failed to calculate FID and IS...')
+            # print(
+            #     f"[Stage 1] Epoch {epoch}: FID={fid_score:.2f}, IS_score={is_score:.2f}")
             loss_metrics = {"D_loss": errD.data,
                             "D_loss_real": errD_real.data,
                             "D_loss_wrong": errD_wrong.data,
                             "D_loss_fake": errD_fake.data,
                             "G_loss": errG.data,
                             "KL_loss": kl_loss.data,
-                            "Inception_score": is_score,
-                            "FID": fid_score}
+                            # "Inception_score": is_score,
+                            # "FID": fid_score
+                            }
 
             # * save the image result for each epoch:
             # lr_fake, fake, _, _ = nn.parallel.data_parallel(netG, inputs, device_ids=[0])
@@ -177,6 +181,24 @@ def train_new_fn(
             errD_fake_ += errD_fake
             errG_ += errG
             kl_loss_ += kl_loss
+
+    # * Calculate FID and IS scores:
+    fid_score = 0
+    is_score = 0
+    try:
+        print('Calculating FID and IS...')
+        real_images_all = torch.cat(real_images_all, 0)
+        fake_images_all = torch.cat(fake_images_all, 0)
+        fid_score, is_score = calculate_fid_and_is(
+            real_images_all, fake_images_all)
+        print('Finally!!! Succeed calculating FID and IS...')
+    except Exception as e:
+        print(e)
+        print('Failed to calculate FID and IS...')
+    print(
+        f"[Stage 1] Epoch {epoch}: FID={fid_score:.2f}, IS_score={is_score:.2f}")
+    loss_metrics['Inception_score'] = is_score
+    loss_metrics['FID'] = fid_score
 
     errD_ /= len(data_loader)
     errD_real_ /= len(data_loader)
